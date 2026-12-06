@@ -12,13 +12,14 @@ Sito: https://avode05.github.io/betanalytics-app/ — repo pubblico `Avode05/bet
 
 ## File
 - `index.html` — tutta l'app (JS/CSS vanilla, mobile-first, PWA). Schede in basso: Giocate, Statistiche, Partite, Strumenti, Altro.
-  - Dati utente solo nel browser: `localStorage` chiave `ql-v1` = `{bks:[{id,name,start}], cur, mov:[{id,bk,d,amt,note}], bets:[…], set:{kf,unit,comm}}`.
+  - Dati utente solo nel browser: `localStorage` chiave `ql-v1` = `{bks:[{id,name,start,pct,base,auto}], cur, mov:[{id,bk,d,amt,note}], bets:[…], set:{kf,unit,comm}}`.
   - Giocata: `{id, bk, d, kind:'back'|'lay', type:'single'|'multi'|'system', sk, legs:[{ev, evId?, sport, lg, mk:'ML'|'OU'|'HC'|'ALT', sel:'h'|'a'|'o'|'u', line, pick, odd, res:'p'|'w'|'l'|'v'|'hw'|'hl'}], stake, book, tag, close, prob, comm, st:''|'co', co, note, auto}`.
   - Calcolo: `payout()`/`profit()`/`bStat()` (singole, multiple, sistemi k/n, banca con responsabilità, mezze vinte/perse, cash-out, commissione).
   - Esito automatico `autoLeg()`: gambe collegate a una partita (`evId`) con mercato Testa a testa, Over/Under o Handicap (tennis: game totali) quando la partita è finita in `data.json`.
   - Statistiche (`calcStats`): ~55 indicatori (profitto, ROI, % vincita, quote medie, serie, drawdown, giorni/mesi migliori, profit factor, indice t, vittorie attese vs reali, CLV, EV…), filtri periodo/sport/bankroll, grafico profitto cumulato, tabella "Dettaglio per" (sport, campionato, mercato, bookmaker, tag, tipo, fascia quota, giorno, mese, fascia puntata), calendario profitti mensile.
   - Partite: per giorno e campionato, forma ultime 10, punti fatti/subiti, casa/fuori, precedenti, quote per bookmaker, quota equa senza margine, valore (💎 se EV > 2%), surebet (⚖️). Pulsante «＋» crea la giocata collegata.
   - Strumenti: surebet, dutching, Kelly, margine/quote eque, convertitore quote, sistemi, copertura/cash-out, punta-banca, EV, Monte Carlo del bankroll, probabilità di serie di sconfitte.
+  - Puntata automatica (dal 6/12/2026, richiesta utente): ogni bankroll ha `pct` (default 3%), `base` (`cur` = bankroll attuale, `start` = iniziale fisso) e `auto` (on/off). Impostabile in cima a Giocate; nel modulo giocata la puntata parte da `autoStake()` con pulsanti 1/2/3/5%.
   - Altro: più bankroll, depositi/prelievi, impostazioni (frazione Kelly, unità %, commissione), backup JSON, export/import CSV.
 - `scripts/update-data.mjs` — Node senza dipendenze → `data.json` (`{updated, events, odds, oddsInfo}`).
   - NBA: ESPN scoreboard un giorno per volta (−3…+7 giorni; al primo avvio −75). WNBA esclusa.
