@@ -203,7 +203,7 @@ async function mnpSettle(){
   const pend=S.bets.filter(b=>b.legs[0]?.mnp&&(b.legs[0].res||'p')==='p'&&b.st!=='co');if(!pend.length)return;
   let G;try{G=(await (await fetch('../mynbaprediction/defense-cache.json',{cache:'no-store'})).json()).games||{}}catch(e){return}
   const ymd=(day,add)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+add);return d.toISOString().slice(0,10).replace(/-/g,'')};
-  const I={pts:4,reb:5,ast:6,fg3:7},C={pra:['pts','reb','ast'],pr:['pts','reb'],pa:['pts','ast'],ra:['reb','ast']},val=(r,k)=>I[k]!==undefined?r[I[k]]:C[k].reduce((a,x)=>a+r[I[x]],0);
+  const I={pts:4,reb:5,ast:6,fg3:7,ftm:11,fta:12},C={pra:['pts','reb','ast'],pr:['pts','reb'],pa:['pts','ast'],ra:['reb','ast']},val=(r,k)=>I[k]!==undefined?r[I[k]]:C[k].reduce((a,x)=>a+r[I[x]],0);
   let n=0;for(const b of pend){const m=b.legs[0].mnp,days=[ymd(m.day,0),ymd(m.day,1)];
     const gs=Object.values(G).filter(g=>days.includes(g.d)&&g.tm&&g.tm[m.team]).sort((a,c)=>a.d.localeCompare(c.d));if(!gs.length)continue;
     const row=gs.flatMap(g=>g.p).find(r=>r[0]===m.name&&r[1]===m.team);
@@ -215,7 +215,7 @@ async function mnpSettle(){
 async function botImport(){
   let J;try{const r=await fetch('../mynbaprediction/bankroll.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   if(!J||!Array.isArray(J.bets))return;
-  const R={vinta:'w',persa:'l',annullata:'v',attesa:'p'},STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'};
+  const R={vinta:'w',persa:'l',annullata:'v',attesa:'p'},STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',ftm:'tiri liberi segnati',fta:'tiri liberi tentati',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'};
   const fx=x=>String(x).replace('.',','),key=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X,bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,ids=new Set(J.bets.map(x=>x.id));let n=0;
   for(const x of J.bets){
     const k=key({day:x.day,name:x.name,s:x.s,X:x.X}),res=R[x.status]||'p';
