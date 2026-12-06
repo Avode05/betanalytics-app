@@ -67,7 +67,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 <main>
 <!-- GIOCATE -->
 <section class="tab on" id="t-bets">
-  <div class="card"><div class="kpis" id="sumK"></div></div>
+  <div class="card"><div class="kpis" id="sumK"></div><div id="bkSet"></div></div>
   <div class="row" style="margin-bottom:8px"><input id="bq" placeholder="Cerca giocata, squadra, tag…"><button class="btn" style="flex:0 0 auto" onclick="openBet()">＋ Giocata</button></div>
   <div class="chips" id="bf"></div>
   <div id="betList"></div>
@@ -99,7 +99,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
     <div id="mvList" style="margin-top:8px"></div></div>
   <div class="card"><h3>Impostazioni</h3>
     <div class="row"><div><label>Frazione di Kelly</label><select id="kf"><option value="1">Piena</option><option value="0.5">1/2</option><option value="0.25">1/4</option><option value="0.1">1/10</option></select></div>
-    <div><label>Unità (% bankroll)</label><input id="unit" type="number" step="0.1"></div>
+    <div><label>Puntata auto predefinita %</label><input id="unit" type="number" step="0.1"></div>
     <div><label>Commissione exchange %</label><input id="comm" type="number" step="0.1"></div></div></div>
   <div class="card"><h3>Backup</h3>
     <div class="row"><button class="btn sec sm" onclick="expJSON()">Esporta backup</button><button class="btn sec sm" onclick="pick('json')">Ripristina backup</button></div>
@@ -128,7 +128,7 @@ const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMont
 const locDay=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.bks)return s}catch(e){}
-  const b={id:uid(),name:'Principale',start:100};return{bks:[b],cur:'all',mov:[],bets:[],set:{kf:0.25,unit:2,comm:0}}}
+  const b={id:uid(),name:'Principale',start:100};return{bks:[b],cur:'all',mov:[],bets:[],set:{kf:0.25,unit:3,comm:0}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 let D={events:[],odds:{}},EV=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -201,6 +201,7 @@ function renderBets(){
   const pend=bets.filter(b=>profit(b)==null), bal=bkStart()+movSum()+pr;
   $('#sumK').innerHTML=[['Bankroll',eur(bal),''],['Profitto',eur(pr,1),cls(pr)],['ROI',pct(st?pr/st:null,1),cls(pr)],['In attesa',pend.length+' · '+eur(pend.reduce((s,b)=>s+risk(b),0)),'acc']]
    .map(([a,b,c])=>`<div class="kpi"><small>${a}</small><b class="${c}">${b}</b></div>`).join('');
+  $('#bkSet').innerHTML=bkSetHTML();
   $('#bf').innerHTML=[['all','Tutte'],['p','In attesa'],['w','Vinte'],['l','Perse'],['v','Rimborsate']].map(([k,t])=>`<button class="chip ${bF===k?'on':''}" onclick="bF='${k}';renderBets()">${t}</button>`).join('');
   const q=$('#bq').value.trim().toLowerCase();
   let L=bets.filter(b=>{const s=bStat(b);if(bF==='p'&&s!=='p')return false;if(bF==='w'&&!['w','hw'].includes(s))return false;if(bF==='l'&&!['l','hl'].includes(s))return false;if(bF==='v'&&s!=='v')return false;
@@ -222,10 +223,25 @@ let FB=null;
 function evLabel(e){const d=new Date(e.t);return `${e.lg} · ${e.h} – ${e.a} · ${d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})} ${d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})}`}
 function evOptions(){const t=Date.now();return [...EV.values()].filter(e=>Math.abs(Date.parse(e.t)-t)<4*864e5).sort((a,b)=>a.t.localeCompare(b.t)).map(e=>`<option value="${esc(evLabel(e))}">`).join('')}
 function openBet(id,pre){
-  const b=id?JSON.parse(JSON.stringify(S.bets.find(x=>x.id===id))):{id:null,bk:S.cur==='all'?S.bks[0].id:S.cur,d:todayS(),kind:'back',type:'single',sk:2,legs:[pre||{ev:'',mk:'ML',sel:'h',pick:'',odd:null,res:'p'}],stake:sugStake(),book:'',tag:'',close:null,prob:null,comm:0,st:'',co:null,note:''};
+  const b=id?JSON.parse(JSON.stringify(S.bets.find(x=>x.id===id))):{id:null,bk:S.cur==='all'?S.bks[0].id:S.cur,d:todayS(),kind:'back',type:'single',sk:2,legs:[pre||{ev:'',mk:'ML',sel:'h',pick:'',odd:null,res:'p'}],stake:sugStake(S.cur==='all'?S.bks[0].id:S.cur),book:'',tag:'',close:null,prob:null,comm:0,st:'',co:null,note:''};
   FB=b;drawBet();$('#m').classList.add('on');
 }
-function sugStake(){const bal=curBal();return Math.max(1,Math.round(bal*(S.set.unit||2)/100*2)/2)}
+// ---------- puntata automatica (% del bankroll) ----------
+const bkOf=id=>S.bks.find(b=>b.id===id)||S.bks[0];
+const actBk=()=>bkOf(S.cur==='all'?S.bks[0].id:S.cur);
+const bkPct=b=>b.pct??S.set.unit??3;
+function bkBal(id){const b=bkOf(id);return (+b.start||0)+S.mov.filter(m=>m.bk===b.id).reduce((s,m)=>s+m.amt,0)+S.bets.filter(x=>x.bk===b.id).reduce((s,x)=>s+(profit(x)??0),0)}
+const bkBase=b=>b.base==='start'?(+b.start||0):bkBal(b.id);
+function autoStake(id,p){const b=bkOf(id);return Math.max(0.01,Math.round(bkBase(b)*(p??bkPct(b))/100*100)/100)}
+function sugStake(id){const b=bkOf(id||actBk().id);return b.auto===false?null:autoStake(b.id)}
+function bkSetHTML(){const b=actBk();
+  return `<hr><div class="row"><b style="flex:0 0 auto">💼 ${esc(b.name)}</b>${S.cur==='all'&&S.bks.length>1?'<span class="mut" style="font-size:12px">(scegli il bankroll in alto per modificarne un altro)</span>':''}</div>
+  <div class="row"><div><label>Bankroll iniziale €</label><input type="number" step="1" inputmode="decimal" value="${b.start}" onchange="setBk('start',num(this.value)||0)"></div>
+  <div><label>Puntata automatica %</label><input type="number" step="0.5" inputmode="decimal" value="${bkPct(b)}" onchange="setBk('pct',num(this.value)||0)"></div></div>
+  <div class="row"><div><label>Calcolata su</label><select onchange="setBk('base',this.value)"><option value="cur">Bankroll attuale (cresce/scende)</option><option value="start" ${b.base==='start'?'selected':''}>Bankroll iniziale (fissa)</option></select></div>
+  <div><label>Automatica</label><select onchange="setBk('auto',this.value==='1')"><option value="1">Sì</option><option value="0" ${b.auto===false?'selected':''}>No</option></select></div></div>
+  <div class="res">${b.auto===false?'Puntata automatica disattivata.':`Ogni nuova giocata: <b>${nf(bkPct(b),1)}%</b> di ${eur(bkBase(b))} = <b class="acc">${eur(autoStake(b.id))}</b>`}</div>`}
+function setBk(k,v){actBk()[k]=v;save();renderBets()}
 function curBal(){const set=S.bets.filter(inBk).filter(b=>profit(b)!=null);return bkStart()+movSum()+set.reduce((s,b)=>s+profit(b),0)}
 function legHTML(l,i){
   const e=l.evId&&EV.get(l.evId),sp=e?.sport;
@@ -263,9 +279,10 @@ function drawBet(){
   ${b.type==='system'?`<div class="row"><div><label>Sistema: quante corrette su ${b.legs.length}</label><select onchange="FB.sk=+this.value;drawBet()">${Array.from({length:Math.max(1,b.legs.length-1)},(_,i)=>i+1).map(k=>`<option ${k===(b.sk||2)?'selected':''}>${k}</option>`).join('')}</select></div></div>`:''}
   ${b.legs.map(legHTML).join('')}
   ${!single?`<button class="btn sec sm" onclick="FB.legs.push({ev:'',mk:'ML',sel:'h',pick:'',odd:null,res:'p'});drawBet()">＋ Evento</button>`:''}
-  <div class="row"><div><label>${b.kind==='lay'?'Puntata del bancato':'Puntata'} €</label><input type="number" step="0.5" inputmode="decimal" value="${b.stake??''}" onchange="FB.stake=num(this.value);drawBet()"></div>
+  <div class="row"><div><label>${b.kind==='lay'?'Puntata del bancato':'Puntata'} €</label><input type="number" step="0.5" inputmode="decimal" value="${b.stake??''}" onchange="FB.stake=num(this.value);FB.man=1;drawBet()"></div>
    <div><label>Data</label><input type="date" value="${b.d}" onchange="FB.d=this.value"></div>
-   <div><label>Bankroll</label><select onchange="FB.bk=this.value">${S.bks.map(x=>`<option value="${x.id}" ${x.id===b.bk?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+   <div><label>Bankroll</label><select onchange="FB.bk=this.value;if(!FB.id&&!FB.man&&sugStake(FB.bk))FB.stake=sugStake(FB.bk);drawBet()">${S.bks.map(x=>`<option value="${x.id}" ${x.id===b.bk?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div></div>
+  ${(()=>{const k=bkOf(b.bk),p=bkPct(k);return `<div class="row" style="margin-top:6px;align-items:center"><span class="mut" style="font-size:12.5px;flex:2">⚡ ${nf(p,1)}% di ${eur(bkBase(k))} = <b class="acc">${eur(autoStake(k.id))}</b></span>${[1,2,3,5].map(x=>`<button class="chip ${Math.abs(b.stake-autoStake(k.id,x))<0.005?'on':''}" style="flex:0 0 auto" onclick="FB.stake=autoStake(FB.bk,${x});FB.man=1;drawBet()">${x}%</button>`).join('')}</div>`})()}
   ${single?`<div class="row"><div><label>Esito</label><select onchange="FB.legs[0].res=this.value;FB.st=this.value==='co'?'co':'';drawBet()">${Object.entries(ST).map(([k,v])=>`<option value="${k}" ${(b.st==='co'?'co':(b.legs[0].res||'p'))===k?'selected':''}>${v}</option>`).join('')}</select></div>
    ${b.st==='co'?`<div><label>${b.kind==='lay'?'Profitto cash-out €':'Incasso cash-out €'}</label><input type="number" step="0.01" value="${b.co??''}" onchange="FB.co=num(this.value);drawBet()"></div>`:''}</div>`
    :`<div class="row"><div><label>Cash-out</label><select onchange="FB.st=this.value;drawBet()"><option value="">No</option><option value="co" ${b.st==='co'?'selected':''}>Sì</option></select></div>${b.st==='co'?`<div><label>Incasso €</label><input type="number" step="0.01" value="${b.co??''}" onchange="FB.co=num(this.value);drawBet()"></div>`:''}</div>`}
@@ -482,9 +499,9 @@ function renderMore(){
 $('#kf').onchange=e=>{S.set.kf=+e.target.value;save()};$('#unit').onchange=e=>{S.set.unit=num(e.target.value)||2;save()};$('#comm').onchange=e=>{S.set.comm=num(e.target.value)||0;save()};
 function addMov(){const a=num($('#mvA').value);if(!a)return toast('Importo mancante');S.mov.push({id:uid(),bk:S.cur==='all'?S.bks[0].id:S.cur,d:todayS(),amt:a,note:$('#mvN').value});$('#mvA').value='';$('#mvN').value='';save();renderAll()}
 function editBk(id){const b=id?S.bks.find(x=>x.id===id):null;
-  $('#mc').innerHTML=`<h2>${b?'Modifica':'Nuovo'} bankroll<button class="x" onclick="closeM()">×</button></h2><label>Nome</label><input id="bkN" value="${esc(b?.name||'')}"><label>Capitale iniziale €</label><input id="bkS" type="number" step="1" value="${b?.start??100}">
+  $('#mc').innerHTML=`<h2>${b?'Modifica':'Nuovo'} bankroll<button class="x" onclick="closeM()">×</button></h2><label>Nome</label><input id="bkN" value="${esc(b?.name||'')}"><label>Capitale iniziale €</label><input id="bkS" type="number" step="1" value="${b?.start??100}"><label>Puntata automatica % del bankroll</label><input id="bkP" type="number" step="0.5" value="${b?bkPct(b):(S.set.unit??3)}">
   <div class="row" style="margin-top:12px">${b&&S.bks.length>1?`<button class="btn red" style="flex:0 0 auto" onclick="delBk('${b.id}')">Elimina</button>`:''}<button class="btn" onclick="saveBk('${id||''}')">Salva</button></div>`;$('#m').classList.add('on')}
-function saveBk(id){const n=$('#bkN').value.trim()||'Bankroll',s=num($('#bkS').value)||0;if(id){const b=S.bks.find(x=>x.id===id);b.name=n;b.start=s}else S.bks.push({id:uid(),name:n,start:s});save();closeM();renderAll()}
+function saveBk(id){const n=$('#bkN').value.trim()||'Bankroll',s=num($('#bkS').value)||0,p=num($('#bkP').value);if(id){const b=S.bks.find(x=>x.id===id);b.name=n;b.start=s;if(p>=0)b.pct=p}else S.bks.push({id:uid(),name:n,start:s,pct:p>=0?p:3});save();closeM();renderAll()}
 function delBk(id){const n=S.bets.filter(b=>b.bk===id).length;if(!confirm(`Eliminare il bankroll e le sue ${n} giocate?`))return;S.bks=S.bks.filter(b=>b.id!==id);S.bets=S.bets.filter(b=>b.bk!==id);S.mov=S.mov.filter(m=>m.bk!==id);if(S.cur===id)S.cur='all';save();closeM();renderAll()}
 function dl(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
 function expJSON(){dl('quotalab-backup-'+todayS()+'.json',JSON.stringify(S),'application/json')}
