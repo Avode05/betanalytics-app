@@ -59,6 +59,8 @@ details>summary{cursor:pointer;font-weight:600;list-style:none}details>summary::
 .res{background:var(--card2);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}
 .qb{display:flex;gap:4px}.qb button{border:0;border-radius:7px;padding:5px 8px;font-weight:700;cursor:pointer}
 hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+.back{flex:0 0 auto;color:var(--tx);text-decoration:none;font:600 13px system-ui;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:6px 9px}
+.budget{display:flex;gap:8px;margin-top:10px;text-align:left}.budget>div{flex:1}.budget input{font-size:17px;font-weight:700;text-align:center}
 .hbtn{background:none;border:0;font-size:20px;padding:4px;flex:0 0 auto;cursor:pointer}
 .hero{text-align:center;padding:16px 12px}.hero .big{font-size:36px;font-weight:800;letter-spacing:-.5px;margin:2px 0}
 .lnk{color:var(--acc2);font-size:13px;text-align:right;cursor:pointer}
@@ -69,7 +71,7 @@ hr{border:0;border-top:1px solid var(--line);margin:10px 0}
 </style>
 </head>
 <body>
-<header><h1>Quota<b>Lab</b></h1><select id="bkSel" aria-label="Bankroll"></select><button class="hbtn" onclick="go('more')" aria-label="Impostazioni">⚙️</button></header>
+<header><a class="back" href="../mynbaprediction/" aria-label="Torna a MyNbaPrediction">🏀 ‹ NBA</a><h1>Quota<b>Lab</b></h1><select id="bkSel" aria-label="Bankroll"></select><button class="hbtn" onclick="go('more')" aria-label="Impostazioni">⚙️</button></header>
 <main>
 <!-- HOME -->
 <section class="tab on" id="t-home">
@@ -141,7 +143,7 @@ const todayS=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMont
 const locDay=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.bks)return s}catch(e){}
-  const b={id:uid(),name:'Principale',start:100};return{bks:[b],cur:'all',mov:[],bets:[],set:{kf:0.25,unit:3,comm:0}}}
+  const b={id:uid(),name:'Principale',start:0};return{bks:[b],cur:'all',mov:[],bets:[],set:{kf:0.25,unit:3,comm:0}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 let D={events:[],odds:{}},EV=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -231,7 +233,7 @@ function renderHome(){
   $('#hName').textContent=S.cur==='all'&&S.bks.length>1?'Tutti i bankroll':k.name;
   $('#hBal').textContent=eur(bal);
   $('#hSub').innerHTML=`<span class="${cls(pr)}"><b>${eur(pr,1)}</b></span> · ROI <b class="${cls(pr)}">${pct(st?pr/st:null,1)}</b> · ${set.length} giocate`;
-  $('#hAuto').innerHTML=k.auto===false?'':`Puntata automatica: <b>${nf(bkPct(k),1)}%</b> = <b class="acc">${eur(autoStake(k.id))}</b> · <a class="lnk" onclick="go('more')">cambia</a>`;
+  $('#hAuto').innerHTML=`${!(+k.start)&&!S.mov.length?'<div class="res" style="text-align:center">👇 Scrivi il tuo bankroll (il budget che dedichi alle scommesse) e la % da puntare.</div>':''}<div class="budget"><div><label>💼 Bankroll «${esc(k.name)}» €</label><input type="number" step="1" inputmode="decimal" placeholder="es. 200" value="${+k.start||''}" onchange="homeBk('start',this.value)"></div><div><label>Puntata %</label><input type="number" step="0.5" inputmode="decimal" placeholder="es. 3" value="${bkPct(k)}" onchange="homeBk('pct',this.value)"></div></div>${+k.start||S.mov.length?`<div style="margin-top:6px">Ogni giocata: <b class="acc">${eur(autoStake(k.id))}</b> (${nf(bkPct(k),1)}% di ${eur(bkBase(k))})</div>`:''}`;
   const P=set.slice().sort((a,b)=>a.d.localeCompare(b.d)||a.id.localeCompare(b.id)).map(profit);$('#hChart').style.display=P.length?'block':'none';if(P.length)drawChart({P},'#hChart',90);
   $('#hPend').innerHTML=pend.length?`<div class="card"><h3>In attesa (${pend.length})</h3>${pend.slice(0,5).map(betRow).join('')}</div>`:'';
   const last=set.slice().sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id)).slice(0,5);
@@ -268,7 +270,7 @@ const bkPct=b=>b.pct??S.set.unit??3;
 function bkBal(id){const b=bkOf(id);return (+b.start||0)+S.mov.filter(m=>m.bk===b.id).reduce((s,m)=>s+m.amt,0)+S.bets.filter(x=>x.bk===b.id).reduce((s,x)=>s+(profit(x)??0),0)}
 const bkBase=b=>b.base==='start'?(+b.start||0):bkBal(b.id);
 function autoStake(id,p){const b=bkOf(id);return Math.max(0.01,Math.round(bkBase(b)*(p??bkPct(b))/100*100)/100)}
-function sugStake(id){const b=bkOf(id||actBk().id);return b.auto===false?null:autoStake(b.id)}
+function sugStake(id){const b=bkOf(id||actBk().id);return b.auto===false||!(bkBase(b)>0)?null:autoStake(b.id)}
 function bkSetHTML(){const b=actBk();
   return `<hr><div class="row"><b style="flex:0 0 auto">💼 ${esc(b.name)}</b>${S.cur==='all'&&S.bks.length>1?'<span class="mut" style="font-size:12px">(scegli il bankroll in alto per modificarne un altro)</span>':''}</div>
   <div class="row"><div><label>Bankroll iniziale €</label><input type="number" step="1" inputmode="decimal" value="${b.start}" onchange="setBk('start',num(this.value)||0)"></div>
@@ -276,6 +278,7 @@ function bkSetHTML(){const b=actBk();
   <div class="row"><div><label>Calcolata su</label><select onchange="setBk('base',this.value)"><option value="cur">Bankroll attuale (cresce/scende)</option><option value="start" ${b.base==='start'?'selected':''}>Bankroll iniziale (fissa)</option></select></div>
   <div><label>Automatica</label><select onchange="setBk('auto',this.value==='1')"><option value="1">Sì</option><option value="0" ${b.auto===false?'selected':''}>No</option></select></div></div>
   <div class="res">${b.auto===false?'Puntata automatica disattivata.':`Ogni nuova giocata: <b>${nf(bkPct(b),1)}%</b> di ${eur(bkBase(b))} = <b class="acc">${eur(autoStake(b.id))}</b>`}</div>`}
+function homeBk(f,v){const x=num(v);if(!(x>=0))return;actBk()[f]=x;save();renderAll();toast(f==='start'?'Bankroll aggiornato':'Percentuale aggiornata')}
 function setBk(k,v){actBk()[k]=v;save();renderMore()}
 function curBal(){const set=S.bets.filter(inBk).filter(b=>profit(b)!=null);return bkStart()+movSum()+set.reduce((s,b)=>s+profit(b),0)}
 const SEG=[['p','In attesa','sp'],['w','Vinta','sw'],['l','Persa','sl'],['v','Rimborsata','sv']];
