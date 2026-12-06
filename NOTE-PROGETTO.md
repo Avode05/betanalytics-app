@@ -51,3 +51,9 @@ Con cron-job.org (gratis), creato dall'utente:
 ## Possibili sviluppi
 - Altri campionati basket (EuroCup: stessa API EuroLeague con codice `U`), tennis Challenger.
 - Statistiche giocatori NBA (box score ESPN) per mercati props.
+
+## Collegamento con MyNbaPrediction (dal 6/12/2026)
+- Le due app sono sullo stesso sito (avode05.github.io), quindi condividono il localStorage: MyNbaPrediction legge e scrive `ql-v1`.
+- Nelle card dei Consigli AI (e dell'esperimento) di MyNbaPrediction c'è la sezione «💰 Puntata X% di Y € = Z €» presa dal bankroll attivo di QuotaLab (`pct`, `base`), con il pulsante «Aggiungi a QuotaLab».
+- Giocate importate: `legs[0].mnp = {day,name,team,opp,s,X,value?}`, tag «Consigli AI». Esito automatico dai box score `../mynbaprediction/defense-cache.json` (in entrambe le app: `mnpSettle` / `bkSettle`).
+- Tolta da MyNbaPrediction la vecchia sezione «Il mio bankroll»; i suoi dati (`mnp-bankroll`) vengono spostati una volta in QuotaLab (flag `migrated`).

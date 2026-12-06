@@ -196,7 +196,19 @@ function autoLeg(l){
   else if(l.mk==='HC'){const ln=+l.line;if(isNaN(ln))return false;const d=l.sel==='h'?H+ln-A:A+ln-H;r=d===0?'v':d>0?'w':'l'}
   l.res=r;return true;
 }
-function autoSettle(){let n=0;for(const b of S.bets){if(b.st==='co')continue;for(const l of b.legs)if(autoLeg(l)){n++;b.auto=1}}if(n){save();toast(n+' esiti aggiornati in automatico')}}
+// giocate arrivate da MyNbaPrediction (props NBA): esito dai box score di quell'app (stesso sito)
+async function mnpSettle(){
+  const pend=S.bets.filter(b=>b.legs[0]?.mnp&&(b.legs[0].res||'p')==='p'&&b.st!=='co');if(!pend.length)return;
+  let G;try{G=(await (await fetch('../mynbaprediction/defense-cache.json',{cache:'no-store'})).json()).games||{}}catch(e){return}
+  const ymd=(day,add)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+add);return d.toISOString().slice(0,10).replace(/-/g,'')};
+  const I={pts:4,reb:5,ast:6,fg3:7},C={pra:['pts','reb','ast'],pr:['pts','reb'],pa:['pts','ast'],ra:['reb','ast']},val=(r,k)=>I[k]!==undefined?r[I[k]]:C[k].reduce((a,x)=>a+r[I[x]],0);
+  let n=0;for(const b of pend){const m=b.legs[0].mnp,days=[ymd(m.day,0),ymd(m.day,1)];
+    const gs=Object.values(G).filter(g=>days.includes(g.d)&&g.tm&&g.tm[m.team]).sort((a,c)=>a.d.localeCompare(c.d));if(!gs.length)continue;
+    const row=gs.flatMap(g=>g.p).find(r=>r[0]===m.name&&r[1]===m.team);
+    if(!row)b.legs[0].res='v';else{m.value=val(row,m.s);b.legs[0].res=m.value>m.X?'w':'l'}b.auto=1;n++}
+  if(n){save();renderAll();toast(n+' props NBA esitate in automatico')}
+}
+function autoSettle(){mnpSettle();let n=0;for(const b of S.bets){if(b.st==='co')continue;for(const l of b.legs)if(autoLeg(l)){n++;b.auto=1}}if(n){save();toast(n+' esiti aggiornati in automatico')}}
 
 // ================= FILTRI =================
 const inBk=b=>S.cur==='all'||b.bk===S.cur;
