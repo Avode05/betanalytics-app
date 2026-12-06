@@ -200,7 +200,7 @@ function autoSettle(){let n=0;for(const b of S.bets){if(b.st==='co')continue;for
 
 // ================= FILTRI =================
 const inBk=b=>S.cur==='all'||b.bk===S.cur;
-function bkList(){$('#bkSel').innerHTML=`<option value="all">Tutti i bankroll</option>`+S.bks.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');$('#bkSel').value=S.cur}
+function bkList(){$('#bkSel').innerHTML=`<option value="all">Tutti i bankroll</option>`+S.bks.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');$('#bkSel').value=S.cur;$('#bkSel').style.visibility=S.bks.length>1?'visible':'hidden'}
 $('#bkSel').onchange=e=>{S.cur=e.target.value;save();renderAll()};
 function bkStart(){const bs=S.cur==='all'?S.bks:S.bks.filter(b=>b.id===S.cur);return bs.reduce((s,b)=>s+(+b.start||0),0)}
 function movSum(){return S.mov.filter(m=>S.cur==='all'||m.bk===S.cur).reduce((s,m)=>s+m.amt,0)}
@@ -220,7 +220,7 @@ function renderHome(){
   $('#hBal').textContent=eur(bal);
   $('#hSub').innerHTML=`<span class="${cls(pr)}"><b>${eur(pr,1)}</b></span> · ROI <b class="${cls(pr)}">${pct(st?pr/st:null,1)}</b> · ${set.length} giocate`;
   $('#hAuto').innerHTML=k.auto===false?'':`Puntata automatica: <b>${nf(bkPct(k),1)}%</b> = <b class="acc">${eur(autoStake(k.id))}</b> · <a class="lnk" onclick="go('more')">cambia</a>`;
-  const P=set.slice().sort((a,b)=>a.d.localeCompare(b.d)||a.id.localeCompare(b.id)).map(profit);drawChart({P},'#hChart',90);
+  const P=set.slice().sort((a,b)=>a.d.localeCompare(b.d)||a.id.localeCompare(b.id)).map(profit);$('#hChart').style.display=P.length?'block':'none';if(P.length)drawChart({P},'#hChart',90);
   $('#hPend').innerHTML=pend.length?`<div class="card"><h3>In attesa (${pend.length})</h3>${pend.slice(0,5).map(betRow).join('')}</div>`:'';
   const last=set.slice().sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id)).slice(0,5);
   $('#hLast').innerHTML=last.length?last.map(betRow).join(''):`<div class="empty" style="padding:12px">Nessuna giocata ancora.<br>Premi il pulsante giallo <b class="acc">＋</b> per aggiungerne una.</div>`;

@@ -11,7 +11,8 @@ Sito: https://avode05.github.io/betanalytics-app/ — repo pubblico `Avode05/bet
 - Chiavi e token li inserisce SOLO l'utente (`gh secret set …`), mai Claude.
 
 ## File
-- `index.html` — tutta l'app (JS/CSS vanilla, mobile-first, PWA). Schede in basso: Giocate, Statistiche, Partite, Strumenti, Altro.
+- `index.html` — tutta l'app (JS/CSS vanilla, mobile-first, PWA). Schede in basso: Home (saldo, grafico, in attesa, ultime giocate, link Partite), Giocate, Statistiche, Strumenti; ⚙️ in alto = Altro; pulsante giallo ＋ = nuova giocata. Partite si apre dalla Home.
+  - Interfaccia semplificata il 6/12/2026 su richiesta ("troppo confusionaria"): modulo giocata a 5 campi (Evento, Pronostico, Quota, Puntata con 1/2/3/5%, Esito a pulsanti), il resto in «Altre opzioni»; Statistiche mostrano 8 numeri, il resto in «Tutte le statistiche». Non copiare grafica/testi di BetAnalytix: solo struttura.
   - Dati utente solo nel browser: `localStorage` chiave `ql-v1` = `{bks:[{id,name,start,pct,base,auto}], cur, mov:[{id,bk,d,amt,note}], bets:[…], set:{kf,unit,comm}}`.
   - Giocata: `{id, bk, d, kind:'back'|'lay', type:'single'|'multi'|'system', sk, legs:[{ev, evId?, sport, lg, mk:'ML'|'OU'|'HC'|'ALT', sel:'h'|'a'|'o'|'u', line, pick, odd, res:'p'|'w'|'l'|'v'|'hw'|'hl'}], stake, book, tag, close, prob, comm, st:''|'co', co, note, auto}`.
   - Calcolo: `payout()`/`profit()`/`bStat()` (singole, multiple, sistemi k/n, banca con responsabilità, mezze vinte/perse, cash-out, commissione).
