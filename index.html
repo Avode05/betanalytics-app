@@ -212,6 +212,23 @@ async function mnpSettle(){
 }
 // giocate confermate sul bot Telegram di MyNbaPrediction (../mynbaprediction/bankroll.json, aggiornato ogni ~20 min).
 // Il bot è la fonte: aggiunge le nuove, aggiorna quota/puntata/esito, toglie quelle eliminate dal bot (/elimina).
+// Consigli AI di MyNbaPrediction: ogni giorno (dalla passata delle 10) entrano da soli, una volta per giornata USA
+async function aiImport(){
+  let J;try{const r=await fetch('../mynbaprediction/consigli-ai.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
+  const oggi=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
+  if(!J||!Array.isArray(J.picks)||!J.picks.length||J.giornata!==oggi||S.aiDay===oggi)return;
+  const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,stake=sugStake(bk);
+  if(!(stake>0)){toast('Consigli AI: imposta il budget del bankroll per importarli');return}
+  const STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',ftm:'tiri liberi segnati',fta:'tiri liberi tentati',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'};
+  const fx=x=>String(x).replace('.',','),key=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X;let n=0;
+  for(const x of J.picks){
+    const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X};
+    if(S.bets.some(y=>y.legs[0]?.mnp&&key(y.legs[0].mnp)===key(m)))continue; // già aggiunta a mano o dal bot
+    S.bets.push({id:uid(),bk,d:J.giornata,kind:'back',type:'single',sk:2,legs:[{ev:`${x.name} (${x.team} vs ${x.opp})`,pick:`${x.name} Over ${fx(x.X)} ${STI[x.s]||x.s}`,odd:x.odd,res:'p',sport:'basket',lg:'NBA',mk:'ALT',mnp:m}],
+      stake,book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Consigli AI automatici da MyNbaPrediction'});n++;
+  }
+  S.aiDay=oggi;save();if(n){renderAll();toast(n+' Consigli AI aggiunti in automatico')}
+}
 async function botImport(){
   let J;try{const r=await fetch('../mynbaprediction/bankroll.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   if(!J||!Array.isArray(J.bets))return;
@@ -588,7 +605,7 @@ $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function histPrefill(){const sg=S.bets.filter(inBk).filter(b=>b.type==='single'&&b.kind!=='lay'&&profit(b)!=null);if(sg.length>=10){T.w=+(sg.filter(b=>profit(b)>0).length/sg.length*100).toFixed(1);T.o=+(sg.reduce((s,b)=>s+betOdd(b),0)/sg.length).toFixed(2)}}
 function renderTab(){if(tab==='home')renderHome();if(tab==='bets')renderBets();if(tab==='stats')renderStats();if(tab==='games')renderGames();if(tab==='tools'){histPrefill();renderTools()}if(tab==='more')renderMore()}
 function renderAll(){bkList();renderTab()}
-async function loadData(){await botImport();try{const r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-cache'});D=await r.json();EV=new Map(D.events.map(e=>[e.id,e]));
+async function loadData(){await botImport();await aiImport();try{const r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-cache'});D=await r.json();EV=new Map(D.events.map(e=>[e.id,e]));
   const oi=D.oddsInfo||{};$('#dataInfo').textContent=`Dati aggiornati: ${new Date(D.updated).toLocaleString('it-IT')} · Fonti: ESPN, EuroLeague${oi.at?' · quote The Odds API del '+new Date(oi.at).toLocaleDateString('it-IT'):''}`;
   autoSettle();renderAll()}catch(e){$('#dataInfo').textContent='Dati partite non disponibili (offline?)'}}
 renderAll();loadData();
