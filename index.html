@@ -203,7 +203,7 @@ async function mnpSettle(){
   const pend=S.bets.filter(b=>b.legs[0]?.mnp&&(b.legs[0].res||'p')==='p'&&b.st!=='co');if(!pend.length)return;
   let G;try{G=(await (await fetch('../mynbaprediction/defense-cache.json',{cache:'no-store'})).json()).games||{}}catch(e){return}
   const ymd=(day,add)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+add);return d.toISOString().slice(0,10).replace(/-/g,'')};
-  const I={pts:4,reb:5,ast:6,fg3:7},C={pra:['pts','reb','ast'],pr:['pts','reb'],pa:['pts','ast'],ra:['reb','ast']},val=(r,k)=>I[k]!==undefined?r[I[k]]:C[k].reduce((a,x)=>a+r[I[x]],0);
+  const I={pts:4,reb:5,ast:6,fg3:7,ftm:11,fta:12},C={pra:['pts','reb','ast'],pr:['pts','reb'],pa:['pts','ast'],ra:['reb','ast']},val=(r,k)=>I[k]!==undefined?r[I[k]]:C[k].reduce((a,x)=>a+r[I[x]],0);
   let n=0;for(const b of pend){const m=b.legs[0].mnp,days=[ymd(m.day,0),ymd(m.day,1)];
     const gs=Object.values(G).filter(g=>days.includes(g.d)&&g.tm&&g.tm[m.team]).sort((a,c)=>a.d.localeCompare(c.d));if(!gs.length)continue;
     const row=gs.flatMap(g=>g.p).find(r=>r[0]===m.name&&r[1]===m.team);
@@ -218,7 +218,7 @@ async function aiImport(){
   let J;try{const r=await fetch('../mynbaprediction/consigli-ai.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   const oggi=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
   if(!J||!Array.isArray(J.picks)||J.giornata!==oggi||S.aiAt===J.aggiornato)return;
-  const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,base=bkBase(bkOf(bk));
+  const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,base=+bkOf(bk).start||0;
   // stake del consiglio (2-10% del bankroll, da MyNbaPrediction); senza, la puntata solita
   const stakeOf=x=>x.pct?Math.max(0.01,Math.round(base*x.pct)/100):sugStake(bk);
   if(!(base>0)){toast('Consigli AI: imposta il budget del bankroll per importarli');return}
@@ -227,7 +227,7 @@ async function aiImport(){
   if(S.aiSeen?.day!==oggi)S.aiSeen={day:oggi,keys:[]};
   const seen=new Set(S.aiSeen.keys),now=new Set();let add=0,del=0,upd=0;
   for(const x of J.picks){
-    const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X,ai:1},k=key(m);now.add(k);
+    const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X,ai:1,pct:x.pct},k=key(m);now.add(k);
     const ex=S.bets.find(y=>y.legs[0]?.mnp&&key(y.legs[0].mnp)===k);
     if(ex){const l=ex.legs[0];if(l.mnp.ai&&l.res==='p'&&x.odd&&l.odd!==x.odd){l.odd=x.odd;ex.stake=stakeOf(x);upd++}seen.add(k);continue}
     if(seen.has(k))continue; // cancellato da te: non lo rimetto
@@ -247,7 +247,7 @@ async function aiStorico(){
   const att=S.bks.find(b=>b.id===S.cur)||S.bks[0],start=+att.start||100,bk={id:uid(),name:'Storico Consigli AI',start,pct:3};S.bks.push(bk);
   const STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',ftm:'tiri liberi segnati',fta:'tiri liberi tentati',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'},R={vinta:'w',persa:'l',annullata:'v'};
   for(const x of J.picks)S.bets.push({id:uid(),bk:bk.id,d:x.giornata,kind:'back',type:'single',sk:2,auto:R[x.esito]?1:undefined,
-    legs:[{ev:`${x.name} (${x.team} vs ${x.opp})`,pick:`${x.name} Over ${String(x.X).replace('.',',')} ${STI[x.s]||x.s}`,odd:x.odd,res:R[x.esito]||'p',sport:'basket',lg:'NBA',mk:'ALT',mnp:{day:x.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X}}],
+    legs:[{ev:`${x.name} (${x.team} vs ${x.opp})`,pick:`${x.name} Over ${String(x.X).replace('.',',')} ${STI[x.s]||x.s}`,odd:x.odd,res:R[x.esito]||'p',sport:'basket',lg:'NBA',mk:'ALT',mnp:{day:x.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X,pct:x.pct}}],
     stake:Math.max(0.01,Math.round(start*x.pct)/100),book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Storico Consigli AI (ricostruito)'});
   S.aiStorico=1;save();renderAll();toast(J.picks.length+' Consigli AI passati nel bankroll «Storico Consigli AI»'+(+att.start?'':' (budget 100 €)'));
 }
@@ -626,7 +626,14 @@ function go(t){tab=t;$$('nav button').forEach(x=>x.classList.toggle('on',x.datas
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function histPrefill(){const sg=S.bets.filter(inBk).filter(b=>b.type==='single'&&b.kind!=='lay'&&profit(b)!=null);if(sg.length>=10){T.w=+(sg.filter(b=>profit(b)>0).length/sg.length*100).toFixed(1);T.o=+(sg.reduce((s,b)=>s+betOdd(b),0)/sg.length).toFixed(2)}}
 function renderTab(){if(tab==='home')renderHome();if(tab==='bets')renderBets();if(tab==='stats')renderStats();if(tab==='games')renderGames();if(tab==='tools'){histPrefill();renderTools()}if(tab==='more')renderMore()}
-function renderAll(){bkList();renderTab()}
+// Consigli AI: puntata = stake % × budget iniziale del loro bankroll, sempre (anche le giocate già chiuse).
+// Cambi il budget → tutte si ricalcolano. Le giocate vecchie senza % la prendono da probabilità × quota.
+const AI_LV=[[0.12,10],[0.09,8],[0.06,6],[0.03,4],[-1,2]];
+function aiRestake(){let n=0;for(const b of S.bets){const l=b.legs[0],m=l?.mnp;if(!m||b.tag!=='Consigli AI')continue;
+  if(!m.pct){if(!(b.prob>0&&l.odd>1))continue;m.pct=AI_LV.find(([e])=>b.prob/100*l.odd-1>=e)[1];n++}
+  const st=+bkOf(b.bk).start;if(!(st>0))continue;const v=Math.max(0.01,Math.round(st*m.pct)/100);if(b.stake!==v){b.stake=v;n++}}
+  if(n)save()}
+function renderAll(){aiRestake();bkList();renderTab()}
 async function loadData(){await botImport();await aiImport();await aiStorico();try{const r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-cache'});D=await r.json();EV=new Map(D.events.map(e=>[e.id,e]));
   const oi=D.oddsInfo||{};$('#dataInfo').textContent=`Dati aggiornati: ${new Date(D.updated).toLocaleString('it-IT')} · Fonti: ESPN, EuroLeague${oi.at?' · quote The Odds API del '+new Date(oi.at).toLocaleDateString('it-IT'):''}`;
   autoSettle();renderAll()}catch(e){$('#dataInfo').textContent='Dati partite non disponibili (offline?)'}}
