@@ -626,12 +626,18 @@ function go(t){tab=t;$$('nav button').forEach(x=>x.classList.toggle('on',x.datas
 $$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function histPrefill(){const sg=S.bets.filter(inBk).filter(b=>b.type==='single'&&b.kind!=='lay'&&profit(b)!=null);if(sg.length>=10){T.w=+(sg.filter(b=>profit(b)>0).length/sg.length*100).toFixed(1);T.o=+(sg.reduce((s,b)=>s+betOdd(b),0)/sg.length).toFixed(2)}}
 function renderTab(){if(tab==='home')renderHome();if(tab==='bets')renderBets();if(tab==='stats')renderStats();if(tab==='games')renderGames();if(tab==='tools'){histPrefill();renderTools()}if(tab==='more')renderMore()}
-// Consigli AI: puntata = stake % × budget iniziale del loro bankroll, sempre (anche le giocate già chiuse).
-// Cambi il budget → tutte si ricalcolano. Le giocate vecchie senza % la prendono da probabilità × quota.
+// Consigli AI: puntata = stake % × saldo del bankroll la mattina di quel giorno (budget iniziale + movimenti + esiti dei giorni prima).
+// Cambi budget o arriva un esito → tutte le puntate successive si ricalcolano, anche quelle già chiuse.
+// Le giocate vecchie senza % la prendono da probabilità × quota.
 const AI_LV=[[0.12,10],[0.09,8],[0.06,6],[0.03,4],[-1,2]];
-function aiRestake(){let n=0;for(const b of S.bets){const l=b.legs[0],m=l?.mnp;if(!m||b.tag!=='Consigli AI')continue;
-  if(!m.pct){if(!(b.prob>0&&l.odd>1))continue;m.pct=AI_LV.find(([e])=>b.prob/100*l.odd-1>=e)[1];n++}
-  const st=+bkOf(b.bk).start;if(!(st>0))continue;const v=Math.max(0.01,Math.round(st*m.pct)/100);if(b.stake!==v){b.stake=v;n++}}
+function aiRestake(){let n=0;
+  for(const b of S.bets){const l=b.legs[0],m=l?.mnp;if(m&&b.tag==='Consigli AI'&&!m.pct&&b.prob>0&&l.odd>1){m.pct=AI_LV.find(([e])=>b.prob/100*l.odd-1>=e)[1];n++}}
+  for(const k of S.bks){const st=+k.start;if(!(st>0))continue;
+    const bets=S.bets.filter(b=>b.bk===k.id).sort((a,b)=>(a.d||'').localeCompare(b.d||'')),mov=S.mov.filter(x=>x.bk===k.id);
+    let i=0;while(i<bets.length){const d=bets[i].d||'';
+      const bal=st+mov.filter(x=>!x.d||x.d<d).reduce((a,x)=>a+x.amt,0)+bets.slice(0,i).reduce((a,x)=>a+(profit(x)??0),0); // saldo prima del giorno d
+      for(;i<bets.length&&(bets[i].d||'')===d;i++){const b=bets[i],m=b.legs[0]?.mnp;if(!m?.pct||b.tag!=='Consigli AI')continue;
+        const v=Math.max(0.01,Math.round(Math.max(bal,0)*m.pct)/100);if(b.stake!==v){b.stake=v;n++}}}}
   if(n)save()}
 function renderAll(){aiRestake();bkList();renderTab()}
 async function loadData(){await botImport();await aiImport();await aiStorico();try{const r=await fetch('data.json?'+Math.floor(Date.now()/3e5),{cache:'no-cache'});D=await r.json();EV=new Map(D.events.map(e=>[e.id,e]));
