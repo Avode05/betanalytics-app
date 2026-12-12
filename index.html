@@ -218,8 +218,10 @@ async function aiImport(){
   let J;try{const r=await fetch('../mynbaprediction/consigli-ai.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   const oggi=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
   if(!J||!Array.isArray(J.picks)||J.giornata!==oggi||S.aiAt===J.aggiornato)return;
-  const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,stake=sugStake(bk);
-  if(!(stake>0)){toast('Consigli AI: imposta il budget del bankroll per importarli');return}
+  const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,base=bkBase(bkOf(bk));
+  // stake del consiglio (2-10% del bankroll, da MyNbaPrediction); senza, la puntata solita
+  const stakeOf=x=>x.pct?Math.max(0.01,Math.round(base*x.pct)/100):sugStake(bk);
+  if(!(base>0)){toast('Consigli AI: imposta il budget del bankroll per importarli');return}
   const STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',ftm:'tiri liberi segnati',fta:'tiri liberi tentati',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'};
   const fx=x=>String(x).replace('.',','),key=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X;
   if(S.aiSeen?.day!==oggi)S.aiSeen={day:oggi,keys:[]};
@@ -227,10 +229,10 @@ async function aiImport(){
   for(const x of J.picks){
     const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X,ai:1},k=key(m);now.add(k);
     const ex=S.bets.find(y=>y.legs[0]?.mnp&&key(y.legs[0].mnp)===k);
-    if(ex){const l=ex.legs[0];if(l.mnp.ai&&l.res==='p'&&x.odd&&l.odd!==x.odd){l.odd=x.odd;upd++}seen.add(k);continue}
+    if(ex){const l=ex.legs[0];if(l.mnp.ai&&l.res==='p'&&x.odd&&l.odd!==x.odd){l.odd=x.odd;ex.stake=stakeOf(x);upd++}seen.add(k);continue}
     if(seen.has(k))continue; // cancellato da te: non lo rimetto
     S.bets.push({id:uid(),bk,d:J.giornata,kind:'back',type:'single',sk:2,legs:[{ev:`${x.name} (${x.team} vs ${x.opp})`,pick:`${x.name} Over ${fx(x.X)} ${STI[x.s]||x.s}`,odd:x.odd,res:'p',sport:'basket',lg:'NBA',mk:'ALT',mnp:m}],
-      stake,book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Consigli AI automatici da MyNbaPrediction'});seen.add(k);add++;
+      stake:stakeOf(x),book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Consigli AI automatici da MyNbaPrediction'});seen.add(k);add++;
   }
   const prima=S.bets.length;
   S.bets=S.bets.filter(b=>{const l=b.legs[0],m=l?.mnp;return !(m?.ai&&m.day===oggi&&l.res==='p'&&!now.has(key(m)))});del=prima-S.bets.length;

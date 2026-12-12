@@ -62,3 +62,4 @@ Con cron-job.org (gratis), creato dall'utente:
 
 ## Consigli AI automatici (dal 12/12/2026)
 - `aiImport()` (dentro `loadData`, dopo `botImport`) legge `../mynbaprediction/consigli-ai.json` e si sincronizza a ogni nuova passata (10, 16, 21; `S.aiAt` = `aggiornato` già visto) per la giornata USA: aggiunge i nuovi consigli, toglie quelli usciti se ancora in attesa e importati in automatico (`mnp.ai`), aggiorna la quota. Le chiavi già importate (`S.aiSeen`) non rientrano: un consiglio cancellato a mano non torna. Puntata = `sugStake`; senza budget non importa.
+- Stake: ogni consiglio ha `pct` (2-10%) da MyNbaPrediction; puntata = `pct` % della base del bankroll attivo (`bkBase`). Ricalcolata se cambia la quota.
