@@ -61,4 +61,4 @@ Con cron-job.org (gratis), creato dall'utente:
 - La puntata del bot si imposta sul bot (/bankroll, /unita): conviene usare gli stessi valori del bankroll di QuotaLab.
 
 ## Consigli AI automatici (dal 12/12/2026)
-- `aiImport()` (dentro `loadData`, dopo `botImport`) legge `../mynbaprediction/consigli-ai.json` e aggiunge i Consigli AI del giorno USA nel bankroll attivo, una volta per giornata (`S.aiDay`). Puntata = `sugStake`; senza budget non importa. Esiti automatici come le altre giocate `mnp`.
+- `aiImport()` (dentro `loadData`, dopo `botImport`) legge `../mynbaprediction/consigli-ai.json` e si sincronizza a ogni nuova passata (10, 16, 21; `S.aiAt` = `aggiornato` già visto) per la giornata USA: aggiunge i nuovi consigli, toglie quelli usciti se ancora in attesa e importati in automatico (`mnp.ai`), aggiorna la quota. Le chiavi già importate (`S.aiSeen`) non rientrano: un consiglio cancellato a mano non torna. Puntata = `sugStake`; senza budget non importa.

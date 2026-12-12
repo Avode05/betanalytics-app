@@ -212,22 +212,30 @@ async function mnpSettle(){
 }
 // giocate confermate sul bot Telegram di MyNbaPrediction (../mynbaprediction/bankroll.json, aggiornato ogni ~20 min).
 // Il bot è la fonte: aggiunge le nuove, aggiorna quota/puntata/esito, toglie quelle eliminate dal bot (/elimina).
-// Consigli AI di MyNbaPrediction: ogni giorno (dalla passata delle 10) entrano da soli, una volta per giornata USA
+// Consigli AI di MyNbaPrediction: si sincronizzano a ogni passata (10, 16, 21) della giornata USA.
+// Aggiunge i nuovi, toglie quelli usciti (solo se ancora in attesa e aggiunti in automatico), aggiorna la quota; uno che hai cancellato non torna.
 async function aiImport(){
   let J;try{const r=await fetch('../mynbaprediction/consigli-ai.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   const oggi=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
-  if(!J||!Array.isArray(J.picks)||!J.picks.length||J.giornata!==oggi||S.aiDay===oggi)return;
+  if(!J||!Array.isArray(J.picks)||J.giornata!==oggi||S.aiAt===J.aggiornato)return;
   const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,stake=sugStake(bk);
   if(!(stake>0)){toast('Consigli AI: imposta il budget del bankroll per importarli');return}
   const STI={pts:'punti',reb:'rimbalzi',ast:'assist',fg3:'triple',ftm:'tiri liberi segnati',fta:'tiri liberi tentati',pra:'punti+rimb.+assist',pr:'punti+rimbalzi',pa:'punti+assist',ra:'rimbalzi+assist'};
-  const fx=x=>String(x).replace('.',','),key=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X;let n=0;
+  const fx=x=>String(x).replace('.',','),key=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X;
+  if(S.aiSeen?.day!==oggi)S.aiSeen={day:oggi,keys:[]};
+  const seen=new Set(S.aiSeen.keys),now=new Set();let add=0,del=0,upd=0;
   for(const x of J.picks){
-    const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X};
-    if(S.bets.some(y=>y.legs[0]?.mnp&&key(y.legs[0].mnp)===key(m)))continue; // già aggiunta a mano o dal bot
+    const m={day:J.giornata,name:x.name,team:x.team,opp:x.opp,s:x.s,X:x.X,ai:1},k=key(m);now.add(k);
+    const ex=S.bets.find(y=>y.legs[0]?.mnp&&key(y.legs[0].mnp)===k);
+    if(ex){const l=ex.legs[0];if(l.mnp.ai&&l.res==='p'&&x.odd&&l.odd!==x.odd){l.odd=x.odd;upd++}seen.add(k);continue}
+    if(seen.has(k))continue; // cancellato da te: non lo rimetto
     S.bets.push({id:uid(),bk,d:J.giornata,kind:'back',type:'single',sk:2,legs:[{ev:`${x.name} (${x.team} vs ${x.opp})`,pick:`${x.name} Over ${fx(x.X)} ${STI[x.s]||x.s}`,odd:x.odd,res:'p',sport:'basket',lg:'NBA',mk:'ALT',mnp:m}],
-      stake,book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Consigli AI automatici da MyNbaPrediction'});n++;
+      stake,book:'',tag:'Consigli AI',close:null,prob:x.pr?Math.round(x.pr*1000)/10:null,comm:0,st:'',co:null,note:'Consigli AI automatici da MyNbaPrediction'});seen.add(k);add++;
   }
-  S.aiDay=oggi;save();if(n){renderAll();toast(n+' Consigli AI aggiunti in automatico')}
+  const prima=S.bets.length;
+  S.bets=S.bets.filter(b=>{const l=b.legs[0],m=l?.mnp;return !(m?.ai&&m.day===oggi&&l.res==='p'&&!now.has(key(m)))});del=prima-S.bets.length;
+  S.aiSeen.keys=[...seen];S.aiAt=J.aggiornato;save();
+  if(add||del||upd){renderAll();toast(`Consigli AI: ${add} nuovi, ${del} tolti, ${upd} quote aggiornate`)}
 }
 async function botImport(){
   let J;try{const r=await fetch('../mynbaprediction/bankroll.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
