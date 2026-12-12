@@ -217,7 +217,12 @@ async function mnpSettle(){
 async function aiImport(){
   let J;try{const r=await fetch('../mynbaprediction/consigli-ai.json',{cache:'no-store'});if(!r.ok)return;J=await r.json()}catch(e){return}
   const oggi=new Date(Date.now()-5*3600e3).toISOString().slice(0,10);
-  if(!J||!Array.isArray(J.picks)||J.giornata!==oggi||S.aiAt===J.aggiornato)return;
+  if(!J||!Array.isArray(J.picks)||J.giornata!==oggi)return;
+  // giocate aggiunte a mano col pulsante senza stake %: prendono quello del consiglio, così seguono il bankroll
+  const k0=m=>m.day+'|'+m.name+'|'+m.s+'|'+m.X;let adot=0;
+  for(const x of J.picks){if(!x.pct)continue;const y=S.bets.find(y=>y.tag==='Consigli AI'&&y.legs[0]?.mnp&&!y.legs[0].mnp.pct&&k0(y.legs[0].mnp)===k0({day:J.giornata,...x}));if(y){y.legs[0].mnp.pct=x.pct;adot++}}
+  if(adot){save();renderAll()}
+  if(S.aiAt===J.aggiornato)return;
   const bk=(S.bks.find(b=>b.id===S.cur)||S.bks[0]).id,base=+bkOf(bk).start||0;
   // stake del consiglio (2-10% del bankroll, da MyNbaPrediction); senza, la puntata solita
   const stakeOf=x=>x.pct?Math.max(0.01,Math.round(base*x.pct)/100):sugStake(bk);
@@ -635,7 +640,7 @@ function aiRestake(){let n=0;
   for(const k of S.bks){const st=+k.start;if(!(st>0))continue;
     const bets=S.bets.filter(b=>b.bk===k.id).sort((a,b)=>(a.d||'').localeCompare(b.d||'')),mov=S.mov.filter(x=>x.bk===k.id);
     let i=0;while(i<bets.length){const d=bets[i].d||'';
-      const bal=st+mov.filter(x=>!x.d||x.d<d).reduce((a,x)=>a+x.amt,0)+bets.slice(0,i).reduce((a,x)=>a+(profit(x)??0),0); // saldo prima del giorno d
+      const bal=k.base==='start'?st:st+mov.filter(x=>!x.d||x.d<d).reduce((a,x)=>a+x.amt,0)+bets.slice(0,i).reduce((a,x)=>a+(profit(x)??0),0); // saldo prima del giorno d
       for(;i<bets.length&&(bets[i].d||'')===d;i++){const b=bets[i],m=b.legs[0]?.mnp;if(!m?.pct||b.tag!=='Consigli AI')continue;
         const v=Math.max(0.01,Math.round(Math.max(bal,0)*m.pct)/100);if(b.stake!==v){b.stake=v;n++}}}}
   if(n)save()}
